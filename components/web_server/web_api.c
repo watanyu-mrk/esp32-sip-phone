@@ -292,6 +292,20 @@ static esp_err_t api_config_get(httpd_req_t *req)
     cJSON_AddStringToObject(system, "web_user", cfg->system.web_user);
     cJSON_AddBoolToObject(system, "web_password_set", cfg->system.web_password[0] != '\0');
 
+    cJSON *hw = cJSON_AddObjectToObject(root, "hardware");
+    cJSON_AddStringToObject(hw, "mic_type",
+                            (cfg->hardware.mic_type == MIC_TYPE_INMP441_RIGHT)
+                                ? "inmp441_right"
+                                : "inmp441_left");
+    cJSON_AddNumberToObject(hw, "mic_bclk", cfg->hardware.mic_bclk);
+    cJSON_AddNumberToObject(hw, "mic_ws", cfg->hardware.mic_ws);
+    cJSON_AddNumberToObject(hw, "mic_sd", cfg->hardware.mic_sd);
+    cJSON_AddNumberToObject(hw, "spk_bclk", cfg->hardware.spk_bclk);
+    cJSON_AddNumberToObject(hw, "spk_ws", cfg->hardware.spk_ws);
+    cJSON_AddNumberToObject(hw, "spk_dout", cfg->hardware.spk_dout);
+    cJSON_AddNumberToObject(hw, "btn_answer", cfg->hardware.btn_answer);
+    cJSON_AddNumberToObject(hw, "btn_hangup", cfg->hardware.btn_hangup);
+
     return send_json(req, root, "200 OK");
 }
 
@@ -566,6 +580,65 @@ static esp_err_t api_config_phone_post(httpd_req_t *req)
     return json_ok(req, "Phone settings saved");
 }
 
+static esp_err_t api_config_hardware_post(httpd_req_t *req)
+{
+    if (!web_auth_check(req)) {
+        return ESP_OK;
+    }
+
+    char body[WEB_BODY_MAX + 1];
+    cJSON *root = NULL;
+    if (!read_json_body(req, body, sizeof(body), &root)) {
+        return json_error(req, "400 Bad Request", "invalid JSON body");
+    }
+
+    phone_config_t cfg = *config_manager_get();
+    hardware_config_t hw = cfg.hardware;
+
+    cJSON *mic_type = cJSON_GetObjectItemCaseSensitive(root, "mic_type");
+    if (cJSON_IsString(mic_type) && mic_type->valuestring != NULL) {
+        hw.mic_type = (strcmp(mic_type->valuestring, "inmp441_right") == 0)
+                          ? MIC_TYPE_INMP441_RIGHT
+                          : MIC_TYPE_INMP441_LEFT;
+    }
+    hw.mic_bclk = (uint8_t)clamp_int(json_int(root, "mic_bclk", hw.mic_bclk), 0, 48);
+    hw.mic_ws = (uint8_t)clamp_int(json_int(root, "mic_ws", hw.mic_ws), 0, 48);
+    hw.mic_sd = (uint8_t)clamp_int(json_int(root, "mic_sd", hw.mic_sd), 0, 48);
+    hw.spk_bclk = (uint8_t)clamp_int(json_int(root, "spk_bclk", hw.spk_bclk), 0, 48);
+    hw.spk_ws = (uint8_t)clamp_int(json_int(root, "spk_ws", hw.spk_ws), 0, 48);
+    hw.spk_dout = (uint8_t)clamp_int(json_int(root, "spk_dout", hw.spk_dout), 0, 48);
+    hw.btn_answer = (uint8_t)clamp_int(json_int(root, "btn_answer", hw.btn_answer), 0, 48);
+    hw.btn_hangup = (uint8_t)clamp_int(json_int(root, "btn_hangup", hw.btn_hangup), 0, 48);
+    cJSON_Delete(root);
+
+    const uint8_t pins[8] = {
+        hw.mic_bclk, hw.mic_ws, hw.mic_sd,
+        hw.spk_bclk, hw.spk_ws, hw.spk_dout,
+        hw.btn_answer, hw.btn_hangup,
+    };
+    for (int i = 0; i < 8; i++) {
+        for (int j = i + 1; j < 8; j++) {
+            if (pins[i] == pins[j]) {
+                return json_error(req, "400 Bad Request",
+                                  "each function must use a different GPIO");
+            }
+        }
+    }
+
+    cfg.hardware = hw;
+    esp_err_t err = config_manager_set(&cfg);
+    if (err != ESP_OK) {
+        return json_error(req, "500 Internal Server Error", "failed to save configuration");
+    }
+
+    ESP_LOGI(TAG, "[WEB] Hardware settings updated (mic %s bclk=%u ws=%u sd=%u; spk bclk=%u lrc=%u dout=%u; btn %u/%u)",
+             (hw.mic_type == MIC_TYPE_INMP441_RIGHT) ? "right" : "left",
+             (unsigned)hw.mic_bclk, (unsigned)hw.mic_ws, (unsigned)hw.mic_sd,
+             (unsigned)hw.spk_bclk, (unsigned)hw.spk_ws, (unsigned)hw.spk_dout,
+             (unsigned)hw.btn_answer, (unsigned)hw.btn_hangup);
+    return json_ok(req, "Hardware settings saved; reboot to apply");
+}
+
 static esp_err_t api_system_post(httpd_req_t *req)
 {
     if (!web_auth_check(req)) {
@@ -668,6 +741,7 @@ esp_err_t web_api_init(httpd_handle_t server)
         { .uri = "/api/config/sip", .method = HTTP_POST, .handler = api_config_sip_post, .user_ctx = NULL },
         { .uri = "/api/config/admin", .method = HTTP_POST, .handler = api_config_admin_post, .user_ctx = NULL },
         { .uri = "/api/config/phone", .method = HTTP_POST, .handler = api_config_phone_post, .user_ctx = NULL },
+        { .uri = "/api/config/hardware", .method = HTTP_POST, .handler = api_config_hardware_post, .user_ctx = NULL },
         { .uri = "/api/system", .method = HTTP_POST, .handler = api_system_post, .user_ctx = NULL },
         { .uri = "/api/call", .method = HTTP_POST, .handler = api_call_post, .user_ctx = NULL },
     };

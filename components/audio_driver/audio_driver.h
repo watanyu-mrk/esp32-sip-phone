@@ -1,9 +1,9 @@
 /*
- * Audio capture (PDM mic) and playback (I2S TX) for G.711 narrowband audio.
+ * Audio capture (INMP441 I2S mic) and playback (I2S TX) for G.711 narrowband audio.
  *
  * Implemented behaviour:
- *   - PDM RX at 16 kHz on PDM_DATA/PDM_CLK (GPIO41/42), decimated 2:1 to the
- *     8 kHz PCM the RTP layer will encode.
+ *   - I2S standard RX at 8 kHz for the INMP441 mic on MIC_I2S_* (GPIO6/5/4);
+ *     32-bit slots with 24-bit data are converted to 16-bit PCM.
  *   - I2S standard TX at 8 kHz, mono 16-bit, on I2S_BCLK/LRC/DOUT (GPIO8/9/7).
  *   - Capture and playback each run in a FreeRTOS task with a stream-buffer
  *     ring; every I2S read/write is bounded so SIP work cannot stall audio.
@@ -27,8 +27,10 @@
 #define I2S_BCLK 8
 #define I2S_LRC  9
 
-#define PDM_DATA 41
-#define PDM_CLK  42
+/* INMP441 mic wiring: SCK, WS, SD. Tie INMP441 L/R to GND (left channel). */
+#define MIC_I2S_BCLK 6
+#define MIC_I2S_WS   5
+#define MIC_I2S_SD   4
 
 /* G.711 framing: 8 kHz mono, 20 ms packets. */
 #define AUDIO_SAMPLE_RATE_HZ  8000
@@ -49,7 +51,7 @@ typedef enum {
 
 esp_err_t audio_driver_init(void);
 
-/* Capture path (PDM -> PCM) */
+/* Capture path (INMP441 I2S -> PCM) */
 esp_err_t audio_input_start(void);
 esp_err_t audio_input_stop(void);
 

@@ -117,6 +117,18 @@ async function loadConfig() {
     setValue("phone_timeout_s", c.phone.call_timeout_s);
   }
 
+  if (c.hardware) {
+    setValue("hw_mic_type", c.hardware.mic_type);
+    setValue("hw_mic_bclk", c.hardware.mic_bclk);
+    setValue("hw_mic_ws", c.hardware.mic_ws);
+    setValue("hw_mic_sd", c.hardware.mic_sd);
+    setValue("hw_spk_bclk", c.hardware.spk_bclk);
+    setValue("hw_spk_ws", c.hardware.spk_ws);
+    setValue("hw_spk_dout", c.hardware.spk_dout);
+    setValue("hw_btn_answer", c.hardware.btn_answer);
+    setValue("hw_btn_hangup", c.hardware.btn_hangup);
+  }
+
   setValue("sys_device_name", c.system.device_name);
   setValue("sys_hostname", c.system.hostname);
   setValue("sys_web_user", c.system.web_user);
@@ -189,6 +201,18 @@ function wireForms() {
     ring_duration_s: Number($("phone_ring_s").value),
     call_timeout_s: Number($("phone_timeout_s").value),
   }), "Phone settings saved");
+
+  submitForm("hardware-form", "/api/config/hardware", () => ({
+    mic_type: $("hw_mic_type").value,
+    mic_bclk: Number($("hw_mic_bclk").value),
+    mic_ws: Number($("hw_mic_ws").value),
+    mic_sd: Number($("hw_mic_sd").value),
+    spk_bclk: Number($("hw_spk_bclk").value),
+    spk_ws: Number($("hw_spk_ws").value),
+    spk_dout: Number($("hw_spk_dout").value),
+    btn_answer: Number($("hw_btn_answer").value),
+    btn_hangup: Number($("hw_btn_hangup").value),
+  }), "Hardware settings saved; reboot to apply");
 
   submitForm("system-form", "/api/config/admin", () => ({
     device_name: $("sys_device_name").value.trim(),

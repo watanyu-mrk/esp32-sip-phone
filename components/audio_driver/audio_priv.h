@@ -14,10 +14,6 @@
 #define AUDIO_TASK_STACK 4096
 #define AUDIO_TASK_PRIO  8
 
-/* 20 ms of PDM samples at 16 kHz = 320 mono samples. */
-#define AUDIO_PDM_SAMPLE_RATE_HZ (AUDIO_SAMPLE_RATE_HZ * 2)
-#define AUDIO_PDM_READ_SAMPLES   (AUDIO_FRAME_SAMPLES * 2)
-
 /* Ring depths in 20 ms frames. */
 #define AUDIO_INPUT_RING_BYTES \
     (AUDIO_FRAME_SAMPLES * sizeof(int16_t) * AUDIO_RING_BUFFER_FRAMES)

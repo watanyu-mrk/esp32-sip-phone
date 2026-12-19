@@ -56,8 +56,10 @@ Each component owns its public header and `CMakeLists.txt`. `main` requires all 
 | I2S audio out | DOUT | 7 |
 | I2S audio out | BCLK | 8 |
 | I2S audio out | LRC | 9 |
-| PDM microphone | DATA | 41 |
-| PDM microphone | CLK | 42 |
+| INMP441 mic | SCK | 6 |
+| INMP441 mic | WS | 5 |
+| INMP441 mic | SD | 4 |
+| INMP441 mic | L/R | GND (left channel) |
 | Button | ANSWER | 3 |
 | Button | HANGUP | 2 |
 
@@ -117,10 +119,10 @@ Both directions use the ESP-IDF 5.x I2S driver (`driver/i2s_std.h`, `driver/i2s_
 
 | Path | Configuration |
 | --- | --- |
-| Microphone | PDM RX, 16 kHz, mono, 16-bit, GPIO41 DATA / GPIO42 CLK |
+| Microphone | INMP441 I2S RX, 8 kHz, mono, 32-bit slots (24-bit data), GPIO6 SCK / GPIO5 WS / GPIO4 SD |
 | Speaker | I2S standard (Philips) TX, 8 kHz, mono, 16-bit, GPIO8 BCLK / GPIO9 LRC / GPIO7 DOUT |
 
-- Capture rounds 20 ms PDM frames (320 samples), decimates 2:1 with a two-tap average, removes the mic DC offset with a one-pole tracker, then applies mic gain. The result is 160-sample (20 ms) frames at 8 kHz.
+- Capture reads 20 ms I2S frames (160 samples), converts the 24-bit left-channel data to 16-bit PCM (>> 16), removes the mic DC offset with a one-pole tracker, then applies mic gain.
 - Frames move through FreeRTOS stream buffers (8 frames each). `audio_read_pcm()` waits at most 20 ms for a frame; `audio_write_pcm()` never blocks and drops the remainder when the ring is full.
 - Mic gain (-24..+24 dB) and speaker volume (0..100) are software scaled and adjustable at runtime via `audio_set_mic_gain_db()` / `audio_set_volume()`.
 - Every I2S access is bounded (50 ms), and the audio tasks run above SIP/network priority, so one direction cannot stall the other.
@@ -159,6 +161,7 @@ REST endpoints (HTTP Basic auth required on every route):
 | POST | `/api/config/audio` | Save and apply audio settings |
 | POST | `/api/config/sip` | Save the SIP account |
 | POST | `/api/config/phone` | Save speed-dial number, auto-answer, ring/call timeouts and DTMF mode |
+| POST | `/api/config/hardware` | Save mic type and mic/speaker/button GPIOs (reboot to apply) |
 | POST | `/api/config/admin` | Save device name/hostname and admin credentials |
 | POST | `/api/system` | `{"action":"reboot"}` or `{"action":"factory_reset"}` |
 | POST | `/api/call` | `{"action":"dial","number":"901"}`, `answer`, `hangup` or `reject` |

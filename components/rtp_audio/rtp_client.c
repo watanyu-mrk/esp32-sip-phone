@@ -197,7 +197,9 @@ static void rtp_tx_task(void *arg)
         }
         audio_write_pcm(out, AUDIO_FRAME_SAMPLES);
 
-        vTaskDelay(pdMS_TO_TICKS(20));
+        /* Pacing comes from audio_read_pcm(): it waits for the next complete
+         * 20 ms frame (or 20 ms timeout). A fixed vTaskDelay here made the loop
+         * slower than 50 packets/s and stretched the voice. */
     }
 
     ESP_LOGI(TAG, "[RTP] TX task stopped");
@@ -339,6 +341,11 @@ esp_err_t rtp_client_start(const char *remote_ip, uint16_t remote_port, uint8_t 
     err = audio_output_start();
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "[RTP] Speaker start failed: %s", esp_err_to_name(err));
+    }
+    /* Drop mic frames captured before the call so the uplink starts live. */
+    audio_input_stop();
+    if (audio_input_start() != ESP_OK) {
+        ESP_LOGW(TAG, "[RTP] Mic restart failed");
     }
 
     s_running = true;

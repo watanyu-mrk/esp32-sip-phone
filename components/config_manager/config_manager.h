@@ -84,6 +84,23 @@ typedef struct {
     char web_password[CFG_SECRET_LEN];
 } system_config_t;
 
+typedef enum {
+    MIC_TYPE_INMP441_LEFT = 0,  /* 24-bit I2S, L/R tied to GND */
+    MIC_TYPE_INMP441_RIGHT,     /* 24-bit I2S, L/R tied to VDD */
+} mic_type_t;
+
+typedef struct {
+    mic_type_t mic_type;
+    uint8_t mic_bclk;
+    uint8_t mic_ws;
+    uint8_t mic_sd;
+    uint8_t spk_bclk;
+    uint8_t spk_ws;   /* I2S LRC / WS */
+    uint8_t spk_dout;
+    uint8_t btn_answer;
+    uint8_t btn_hangup;
+} hardware_config_t;
+
 typedef struct {
     uint16_t version; /* CONFIG_SCHEMA_VERSION, for future migration */
     phone_wifi_config_t wifi;
@@ -91,6 +108,9 @@ typedef struct {
     audio_config_t audio;
     phone_settings_t phone;
     system_config_t system;
+    /* Added after initial release: older NVS blobs load with these zeroed
+     * and config_manager_load() fills in safe defaults. */
+    hardware_config_t hardware;
 } phone_config_t;
 
 /* Initialises NVS (erasing/recovering it if needed), then loads the stored

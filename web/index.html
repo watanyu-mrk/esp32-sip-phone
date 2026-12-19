@@ -18,6 +18,7 @@
       <button type="button" class="tab" data-tab="sip">SIP</button>
       <button type="button" class="tab" data-tab="phone">Phone</button>
       <button type="button" class="tab" data-tab="audio">Audio</button>
+      <button type="button" class="tab" data-tab="hardware">Hardware</button>
       <button type="button" class="tab" data-tab="system">System</button>
     </nav>
   </header>
@@ -167,6 +168,36 @@
           <button type="submit">Save audio</button>
         </form>
         <p class="note">Noise reduction and AEC are stored as preferences only; the DSP stage is not implemented.</p>
+      </article>
+    </section>
+
+    <section class="panel" data-panel="hardware">
+      <article class="card">
+        <h2>Microphone, speaker &amp; buttons</h2>
+        <form id="hardware-form">
+          <label>Microphone type
+            <select id="hw_mic_type">
+              <option value="inmp441_left">INMP441 / ICS-43434 I2S 24-bit (L/R tied to GND, left channel)</option>
+              <option value="inmp441_right">INMP441 / ICS-43434 I2S 24-bit (L/R tied to VDD, right channel)</option>
+            </select>
+          </label>
+          <div class="row">
+            <label>Mic BCLK (SCK) GPIO <input id="hw_mic_bclk" type="number" min="0" max="48" /></label>
+            <label>Mic WS (L/R clock) GPIO <input id="hw_mic_ws" type="number" min="0" max="48" /></label>
+            <label>Mic SD (data) GPIO <input id="hw_mic_sd" type="number" min="0" max="48" /></label>
+          </div>
+          <div class="row">
+            <label>Speaker BCLK GPIO <input id="hw_spk_bclk" type="number" min="0" max="48" /></label>
+            <label>Speaker LRC (WS) GPIO <input id="hw_spk_ws" type="number" min="0" max="48" /></label>
+            <label>Speaker DOUT (DIN) GPIO <input id="hw_spk_dout" type="number" min="0" max="48" /></label>
+          </div>
+          <div class="row">
+            <label>ANSWER button GPIO <input id="hw_btn_answer" type="number" min="0" max="48" /></label>
+            <label>HANGUP button GPIO <input id="hw_btn_hangup" type="number" min="0" max="48" /></label>
+          </div>
+          <button type="submit">Save hardware</button>
+        </form>
+        <p class="note">Each function must use a different GPIO (0&ndash;48). Reboot the phone after saving. Avoid GPIO19/20 (USB), GPIO26&ndash;32 (flash), GPIO33&ndash;37 (PSRAM), GPIO43/44 (serial) and GPIO7/8/9 if the microSD card is used. GPIO3 is a boot-strapping pin: keep it high at boot if you assign it to a button.</p>
       </article>
     </section>
 

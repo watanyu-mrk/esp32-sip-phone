@@ -36,6 +36,44 @@ static void copy_str(char *dst, size_t dst_len, const char *src)
     snprintf(dst, dst_len, "%s", (src != NULL) ? src : "");
 }
 
+static void hardware_defaults(hardware_config_t *hw)
+{
+    hw->mic_type = MIC_TYPE_INMP441_LEFT;
+    hw->mic_bclk = 6;
+    hw->mic_ws = 5;
+    hw->mic_sd = 4;
+    hw->spk_bclk = 8;
+    hw->spk_ws = 9;
+    hw->spk_dout = 7;
+    hw->btn_answer = 3;
+    hw->btn_hangup = 2;
+}
+
+/* Valid hardware config: known mic type, all pins on GPIO0..48 and no pin
+ * used twice. The all-zero struct from an old NVS blob fails this check. */
+static bool hardware_valid(const hardware_config_t *hw)
+{
+    if (hw->mic_type != MIC_TYPE_INMP441_LEFT && hw->mic_type != MIC_TYPE_INMP441_RIGHT) {
+        return false;
+    }
+    const uint8_t pins[8] = {
+        hw->mic_bclk, hw->mic_ws, hw->mic_sd,
+        hw->spk_bclk, hw->spk_ws, hw->spk_dout,
+        hw->btn_answer, hw->btn_hangup,
+    };
+    for (int i = 0; i < 8; i++) {
+        if (pins[i] > 48) {
+            return false;
+        }
+        for (int j = i + 1; j < 8; j++) {
+            if (pins[i] == pins[j]) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 static void config_defaults(phone_config_t *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
@@ -80,6 +118,8 @@ static void config_defaults(phone_config_t *cfg)
     /* Default credentials: change them from the web UI once it exists. */
     copy_str(cfg->system.web_user, sizeof(cfg->system.web_user), "admin");
     copy_str(cfg->system.web_password, sizeof(cfg->system.web_password), "admin");
+
+    hardware_defaults(&cfg->hardware);
 }
 
 esp_err_t config_manager_load(void)
@@ -98,17 +138,25 @@ esp_err_t config_manager_load(void)
     }
 
     phone_config_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
     size_t len = sizeof(loaded);
     err = nvs_get_blob(handle, NVS_KEY, &loaded, &len);
     nvs_close(handle);
 
-    if (err != ESP_OK || len != sizeof(loaded) || loaded.version != CONFIG_SCHEMA_VERSION) {
+    /* A shorter blob is an older struct (before hardware settings were added):
+     * the zeroed tail keeps all existing settings and gets safe defaults. */
+    if (err != ESP_OK || len > sizeof(loaded) || loaded.version != CONFIG_SCHEMA_VERSION) {
         ESP_LOGW(TAG, "[SYSTEM] Stored configuration missing or incompatible, restoring defaults");
         config_defaults(&s_config);
         return config_manager_save();
     }
 
     memcpy(&s_config, &loaded, sizeof(s_config));
+    if (!hardware_valid(&s_config.hardware)) {
+        ESP_LOGW(TAG, "[SYSTEM] Hardware settings missing or invalid, using defaults");
+        hardware_defaults(&s_config.hardware);
+        config_manager_save();
+    }
     ESP_LOGI(TAG, "[SYSTEM] Configuration loaded from NVS");
     return ESP_OK;
 }
@@ -146,6 +194,9 @@ esp_err_t config_manager_init(void)
     if (s_lock == NULL) {
         return ESP_ERR_NO_MEM;
     }
+
+    /* Safe defaults are visible even if NVS init/load fails. */
+    config_defaults(&s_config);
 
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {

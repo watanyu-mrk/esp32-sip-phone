@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 
+#include "config_manager.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -77,11 +78,16 @@ esp_err_t button_init(button_callback_t callback)
 
     s_callback = callback;
 
+    /* Pin numbers come from runtime configuration (web UI Hardware tab). */
+    const hardware_config_t *hw = &config_manager_get()->hardware;
+    const int answer_gpio = (hw->btn_answer <= 48) ? hw->btn_answer : BUTTON_ANSWER_GPIO;
+    const int hangup_gpio = (hw->btn_hangup <= 48) ? hw->btn_hangup : BUTTON_HANGUP_GPIO;
+
     /* Both buttons are active-low to ground. GPIO3 is a strapping pin, so only
      * the internal pull-up is enabled: a held button never drives it low at
      * reset unless the user is pressing it, and boot mode selection is intact. */
     gpio_config_t io = {
-        .pin_bit_mask = (1ULL << BUTTON_ANSWER_GPIO) | (1ULL << BUTTON_HANGUP_GPIO),
+        .pin_bit_mask = (1ULL << answer_gpio) | (1ULL << hangup_gpio),
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
@@ -95,12 +101,12 @@ esp_err_t button_init(button_callback_t callback)
     }
 
     s_buttons[BUTTON_ANSWER] = (button_state_t){
-        .gpio = BUTTON_ANSWER_GPIO,
-        .stable = gpio_get_level(BUTTON_ANSWER_GPIO),
+        .gpio = answer_gpio,
+        .stable = gpio_get_level(answer_gpio),
     };
     s_buttons[BUTTON_HANGUP] = (button_state_t){
-        .gpio = BUTTON_HANGUP_GPIO,
-        .stable = gpio_get_level(BUTTON_HANGUP_GPIO),
+        .gpio = hangup_gpio,
+        .stable = gpio_get_level(hangup_gpio),
     };
 
     s_running = true;
@@ -114,6 +120,6 @@ esp_err_t button_init(button_callback_t callback)
     }
 
     ESP_LOGI(TAG, "[BUTTON] ANSWER=GPIO%d HANGUP=GPIO%d ready",
-             BUTTON_ANSWER_GPIO, BUTTON_HANGUP_GPIO);
+             answer_gpio, hangup_gpio);
     return ESP_OK;
 }

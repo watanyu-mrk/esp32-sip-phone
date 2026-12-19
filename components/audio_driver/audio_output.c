@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "driver/i2s_std.h"
+#include "config_manager.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -62,6 +63,8 @@ static void audio_output_task(void *arg)
 
 esp_err_t audio_output_init(void)
 {
+    const hardware_config_t *hw = &config_manager_get()->hardware;
+
     i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_AUTO, I2S_ROLE_MASTER);
     chan_cfg.dma_desc_num = 3;
     chan_cfg.dma_frame_num = 160; /* 20 ms per descriptor at 8 kHz */
@@ -80,9 +83,9 @@ esp_err_t audio_output_init(void)
                                                         I2S_SLOT_MODE_MONO),
         .gpio_cfg = {
             .mclk = I2S_GPIO_UNUSED,
-            .bclk = I2S_BCLK,
-            .ws = I2S_LRC,
-            .dout = I2S_DOUT,
+            .bclk = hw->spk_bclk,
+            .ws = hw->spk_ws,
+            .dout = hw->spk_dout,
             .din = I2S_GPIO_UNUSED,
             .invert_flags = {
                 .mclk_inv = false,
@@ -137,8 +140,10 @@ esp_err_t audio_output_start(void)
     }
 
     s_output_running = true;
-    ESP_LOGI(TAG, "[AUDIO] Speaker: active (I2S %d Hz mono)",
-             AUDIO_SAMPLE_RATE_HZ);
+    const hardware_config_t *hw = &config_manager_get()->hardware;
+    ESP_LOGI(TAG, "[AUDIO] Speaker: active (I2S %d Hz mono, bclk=%u lrc=%u dout=%u)",
+             AUDIO_SAMPLE_RATE_HZ, (unsigned)hw->spk_bclk, (unsigned)hw->spk_ws,
+             (unsigned)hw->spk_dout);
     return ESP_OK;
 }
 
