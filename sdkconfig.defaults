@@ -9,8 +9,8 @@ CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_SPIRAM_USE_MALLOC=y
 
-# 16 MB flash (detected on the target board), custom table with two OTA slots.
-CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+# 4 MB flash on the JC4827W543, custom table with two OTA slots.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 
@@ -25,6 +25,24 @@ CONFIG_LOG_DEFAULT_LEVEL_INFO=y
 # TEST VALUES ONLY - remove or replace before sharing or shipping this repo.
 CONFIG_SIP_PHONE_WIFI_SSID=""
 CONFIG_SIP_PHONE_WIFI_PASSWORD=""
+
+# JC4827W543 hardware: the XIAO PDM/I2S and button wiring is not present and
+# GPIO8/GPIO3 now belong to the touch controller.
+CONFIG_SIP_PHONE_AUDIO_INMP441=y
+CONFIG_SIP_PHONE_LEGACY_BUTTONS=n
+
+# LVGL 9.3 (managed component). RGB565 into the NV3041A QSPI panel.
+CONFIG_LV_CONF_SKIP=y
+CONFIG_LV_COLOR_DEPTH_16=y
+# The settings pages plus the 40-key text editor need more than the old
+# 48 KB pool; exhausting it makes LVGL spin in its assert handler.
+CONFIG_LV_MEM_SIZE_KILOBYTES=96
+CONFIG_LV_DEF_REFR_PERIOD=30
+CONFIG_LV_FONT_MONTSERRAT_14=y
+CONFIG_LV_FONT_MONTSERRAT_16=y
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_28=y
+CONFIG_LV_USE_LOG=y
 
 # esp_sip_service/esp_rtc recommendations
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=10240
